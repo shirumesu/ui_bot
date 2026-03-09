@@ -1,0 +1,20 @@
+{
+  "http": {
+    "enable": false,
+    "port": 3000
+  },
+  "ws": {
+    "enable": false,
+    "port": 3001
+  },
+  "reverseWs": {
+    "enable": true,
+    "urls": [
+      "ws://127.0.0.1:8080/onebot/v11/ws"
+    ]
+  },
+  "GroupLocalTime": {
+    "Record": false,
+    "RecordList": []
+  }
+}

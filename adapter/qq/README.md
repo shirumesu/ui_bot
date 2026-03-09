@@ -1,0 +1,1 @@
+Download NapcatQQ from https://github.com/NapNeko/NapCatQQ/releases and extract here. Run napcat.bat to start.
