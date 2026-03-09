@@ -5,10 +5,16 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "gsuid-core",
     "nonebot-adapter-onebot>=2.4.6",
+    "nonebot-plugin-genshinuid",
     "nonebot2[fastapi]>=2.4.4",
 ]
 
 [tool.nonebot]
 plugins = []
 plugin_dirs = ["src/plugins"]
+
+[tool.uv.sources]
+gsuid-core = { git = "https://github.com/Genshin-bots/gsuid_core.git" }
+nonebot-plugin-genshinuid = { git = "https://github.com/Genshin-bots/nonebot-plugin-genshinuid.git" }
