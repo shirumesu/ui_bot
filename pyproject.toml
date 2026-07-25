@@ -5,12 +5,11 @@ description = "ui_bot"
 readme = "README.md"
 requires-python = ">=3.10, <4.0"
 dependencies = [
-    "nonebot2[fastapi]>=2.5.0",
+    "nonebot2[fastapi,httpx,websockets]>=2.5.0",
     "nonebot-adapter-onebot>=2.4.6",
     "nonebot-adapter-qq>=1.7.1",
     "nonebot-plugin-localstore>=0.7.4",
     "nonebot-plugin-alconna>=0.62.1",
-    "nonebot-plugin-orm>=0.8.3",
     "nonebot-plugin-htmlkit>=0.1.0rc5",
 ]
 
@@ -37,7 +36,6 @@ nonebot-adapter-qq = [
 "@local" = []
 nonebot-plugin-localstore = ["nonebot_plugin_localstore"]
 nonebot-plugin-alconna = ["nonebot_plugin_alconna"]
-nonebot-plugin-orm = ["nonebot_plugin_orm"]
 nonebot-plugin-htmlkit = ["nonebot_plugin_htmlkit"]
 [tool.ruff]
 line-length = 88
