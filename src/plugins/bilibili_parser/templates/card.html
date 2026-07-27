@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #f4f6f8;
+      color: #18191c;
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+    .page {
+      width: 860px;
+      padding: 30px;
+      background:
+        radial-gradient(circle at 100% 0, rgba(251, 114, 153, .18), transparent 280px),
+        #f4f6f8;
+    }
+    .card {
+      overflow: hidden;
+      border: 1px solid rgba(24, 25, 28, .08);
+      border-radius: 24px;
+      background: #fff;
+      box-shadow: 0 14px 38px rgba(24, 25, 28, .09);
+    }
+    .cover {
+      display: block;
+      width: 100%;
+      max-height: 560px;
+      object-fit: cover;
+      background: #eef0f2;
+    }
+    .content { padding: 30px 34px 26px; }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      color: #9499a0;
+      font-size: 18px;
+    }
+    .badge {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #fb7299;
+      color: #fff;
+      font-weight: 700;
+      letter-spacing: .08em;
+    }
+    h1 {
+      margin: 0;
+      color: #18191c;
+      font-size: 35px;
+      line-height: 1.34;
+      letter-spacing: -.02em;
+      word-break: break-word;
+    }
+    .byline {
+      margin-top: 16px;
+      color: #61666d;
+      font-size: 19px;
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 24px 0 4px;
+    }
+    .stat {
+      min-width: 112px;
+      padding: 12px 15px;
+      border-radius: 14px;
+      background: #f6f7f8;
+    }
+    .stat-label {
+      color: #9499a0;
+      font-size: 14px;
+    }
+    .stat-value {
+      margin-top: 3px;
+      color: #30343b;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .body {
+      margin-top: 28px;
+      padding-top: 26px;
+      border-top: 1px solid #e3e5e7;
+    }
+    .body p, .body pre {
+      margin: 0 0 18px;
+      font-size: 20px;
+      line-height: 1.76;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .body h2 {
+      margin: 28px 0 14px;
+      font-size: 26px;
+      line-height: 1.45;
+    }
+    .body pre {
+      padding: 18px;
+      border-radius: 14px;
+      background: #f6f7f8;
+      font-family: Consolas, monospace;
+      font-size: 16px;
+    }
+    .body-image {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin: 20px 0 24px;
+      border-radius: 16px;
+      background: #eef0f2;
+    }
+    .notice {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: #fff3f6;
+      color: #c1436a;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    .comments {
+      margin-top: 30px;
+      padding-top: 26px;
+      border-top: 1px solid #e3e5e7;
+    }
+    .comments-title {
+      margin: 0 0 18px;
+      font-size: 25px;
+      line-height: 1.4;
+    }
+    .comment {
+      padding: 18px 20px;
+      border-radius: 16px;
+      background: #f6f7f8;
+    }
+    .comment + .comment { margin-top: 14px; }
+    .comment-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      color: #30343b;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .comment-like {
+      flex: none;
+      color: #9499a0;
+      font-size: 14px;
+      font-weight: 400;
+    }
+    .comment-message {
+      margin-top: 9px;
+      font-size: 18px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .comment-replies {
+      margin-top: 13px;
+      padding: 12px 14px;
+      border-left: 4px solid #fb7299;
+      border-radius: 0 10px 10px 0;
+      background: #fff;
+    }
+    .comment-reply {
+      font-size: 16px;
+      line-height: 1.58;
+      word-break: break-word;
+    }
+    .comment-reply + .comment-reply { margin-top: 9px; }
+    .reply-author {
+      color: #fb7299;
+      font-weight: 700;
+    }
+    .reply-like {
+      margin-left: 8px;
+      color: #9499a0;
+      font-size: 13px;
+    }
+    .footer {
+      margin-top: 25px;
+      padding-top: 18px;
+      border-top: 1px solid #e3e5e7;
+      color: #9499a0;
+      font-size: 15px;
+      word-break: break-all;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      color: #61666d;
+      font-weight: 700;
+    }
+    .brand-mark { color: #fb7299; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article class="card">
+      {% if cover %}
+      <img class="cover" src="{{ cover|e }}" alt="">
+      {% endif %}
+      <section class="content">
+        <div class="eyebrow">
+          <span class="badge">{{ resource.ref.kind.label|e }}</span>
+          <span>{{ resource.ref.resource_id|e }}</span>
+        </div>
+        <h1>{{ resource.title|e }}</h1>
+        {% if resource.author or resource.published_at %}
+        <div class="byline">
+          {% if resource.author %}{{ resource.author|e }}{% endif %}
+          {% if resource.author and resource.published_at %} · {% endif %}
+          {% if resource.published_at %}{{ resource.published_at|e }}{% endif %}
+        </div>
+        {% endif %}
+
+        {% if resource.stats %}
+        <div class="stats">
+          {% for label, value in resource.stats %}
+          <div class="stat">
+            <div class="stat-label">{{ label|e }}</div>
+            <div class="stat-value">{{ value|e }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if blocks %}
+        <div class="body">
+          {% for block in blocks %}
+            {% if block.kind == "image" %}
+              <img class="body-image" src="{{ block.value|e }}" alt="">
+            {% elif block.kind == "heading" %}
+              <h2>{{ block.value|e }}</h2>
+            {% elif block.kind == "code" %}
+              <pre>{{ block.value|e }}</pre>
+            {% else %}
+              <p>{{ block.value|e }}</p>
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if text_truncated or omitted_images %}
+        <div class="notice">
+          内容过长，长图已做节制：
+          {% if text_truncated %}部分文字已截断{% endif %}
+          {% if text_truncated and omitted_images %}；{% endif %}
+          {% if omitted_images %}另有 {{ omitted_images }} 张图片未载入{% endif %}。
+          完整内容请查看原链接。
+        </div>
+        {% endif %}
+
+        {% if resource.comments %}
+        <section class="comments">
+          <h2 class="comments-title">热门评论</h2>
+          {% for comment in resource.comments %}
+          <article class="comment">
+            <div class="comment-head">
+              <span>{{ loop.index }}. {{ comment.author|e }}</span>
+              {% if comment.likes %}
+              <span class="comment-like">👍 {{ comment.likes }}</span>
+              {% endif %}
+            </div>
+            <div class="comment-message">{{ comment.message|e }}</div>
+            {% if comment.replies %}
+            <div class="comment-replies">
+              {% for reply in comment.replies %}
+              <div class="comment-reply">
+                <span class="reply-author">{{ reply.author|e }}</span>：
+                {{ reply.message|e }}
+                {% if reply.likes %}
+                <span class="reply-like">👍 {{ reply.likes }}</span>
+                {% endif %}
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </article>
+          {% endfor %}
+        </section>
+        {% endif %}
+
+        <footer class="footer">
+          <div class="brand">
+            <span><span class="brand-mark">哔哩哔哩</span> 内容解析</span>
+            <span>自动识别 · 无需指令</span>
+          </div>
+          {{ resource.canonical_url|e }}
+        </footer>
+      </section>
+    </article>
+  </main>
+</body>
+</html>
