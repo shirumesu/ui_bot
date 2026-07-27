@@ -1,11 +1,14 @@
+import hashlib
 import json
 import re
+import time
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from html import unescape
 from json import JSONDecodeError
 from pathlib import PurePath
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from httpx import AsyncClient, HTTPError
 from typing_extensions import Self
@@ -26,6 +29,8 @@ API_VIEW = "https://api.bilibili.com/x/web-interface/view"
 API_PLAY_URL = "https://api.bilibili.com/x/player/playurl"
 API_ARTICLE_INFO = "https://api.bilibili.com/x/article/viewinfo"
 API_REPLY_MAIN = "https://api.bilibili.com/x/v2/reply/main"
+API_NAV = "https://api.bilibili.com/x/web-interface/nav"
+API_SEARCH_TYPE = "https://api.bilibili.com/x/web-interface/wbi/search/type"
 API_LIVE_ROOM = "https://api.live.bilibili.com/room/v1/Room/get_info"
 API_LIVE_ANCHOR = (
     "https://api.live.bilibili.com/live_user/v1/UserInfo/get_anchor_in_room"
@@ -44,6 +49,72 @@ _YI = 100_000_000
 _WAN = 10_000
 _KIB = 1024
 _DYNAMIC_TITLE_LENGTH = 42
+_WBI_MIXIN_KEY_TABLE = (
+    46,
+    47,
+    18,
+    2,
+    53,
+    8,
+    23,
+    32,
+    15,
+    50,
+    10,
+    31,
+    58,
+    3,
+    45,
+    35,
+    27,
+    43,
+    5,
+    49,
+    33,
+    9,
+    42,
+    19,
+    29,
+    28,
+    14,
+    39,
+    12,
+    38,
+    41,
+    13,
+    37,
+    48,
+    7,
+    16,
+    24,
+    55,
+    40,
+    61,
+    26,
+    17,
+    0,
+    1,
+    60,
+    51,
+    30,
+    4,
+    22,
+    25,
+    54,
+    21,
+    56,
+    59,
+    6,
+    63,
+    57,
+    62,
+    11,
+    36,
+    20,
+    34,
+    44,
+    52,
+)
 
 
 class BilibiliError(RuntimeError):
@@ -98,6 +169,38 @@ def _clean_html(value: str) -> str:
     value = re.sub(r"<br\s*/?>", "\n", value, flags=re.IGNORECASE)
     value = re.sub(r"<[^>]+>", "", value)
     return unescape(value).strip()
+
+
+def _file_stem_from_url(url: str) -> str:
+    return urlsplit(url).path.rsplit("/", 1)[-1].split(".", 1)[0]
+
+
+def sign_wbi_params(
+    params: dict[str, Any],
+    img_key: str,
+    sub_key: str,
+    wts: int,
+) -> dict[str, Any]:
+    source = img_key + sub_key
+    try:
+        mixin_key = "".join(source[index] for index in _WBI_MIXIN_KEY_TABLE)[:32]
+    except IndexError as error:
+        raise BilibiliError("B站 WBI 密钥格式异常") from error  # noqa: TRY003
+    signed = {
+        key: "".join(char for char in str(value) if char not in "!'()*")
+        for key, value in params.items()
+    }
+    signed["wts"] = str(wts)
+    query = urlencode(sorted(signed.items()))
+    signed["w_rid"] = hashlib.md5(
+        f"{query}{mixin_key}".encode(),
+    ).hexdigest()
+    return signed
+
+
+def normalize_title(value: str) -> str:
+    clean = _clean_html(value)
+    return "".join(unicodedata.normalize("NFKC", clean).casefold().split())
 
 
 def _unique_urls(urls: list[str]) -> list[str]:
@@ -267,6 +370,7 @@ class BilibiliClient:
             timeout=20,
         )
         self._page_cache: dict[str, str] = {}
+        self._wbi_keys: tuple[str, str] | None = None
 
     async def __aenter__(self) -> Self:
         return self
@@ -280,6 +384,7 @@ class BilibiliClient:
         *,
         params: dict[str, Any],
         referer: str | None = None,
+        allowed_codes: set[int] | None = None,
     ) -> dict[str, Any]:
         headers = {"Referer": referer} if referer else None
         try:
@@ -288,7 +393,7 @@ class BilibiliClient:
             payload = response.json()
         except (HTTPError, JSONDecodeError, ValueError) as error:
             raise BilibiliError("请求 B站接口失败") from error  # noqa: TRY003
-        if payload.get("code") != 0:
+        if payload.get("code") not in (allowed_codes or {0}):
             message = payload.get("message") or "未知错误"
             raise BilibiliError(f"B站接口返回错误：{message}")
         data = payload.get("data")
@@ -310,6 +415,8 @@ class BilibiliClient:
         return final_url, response.text
 
     async def resolve(self, ref: ResourceRef) -> ResourceRef:
+        if ref.kind is ResourceKind.CARD:
+            return await self._search_card_by_title(ref.resource_id)
         if ref.kind not in {ResourceKind.SHORT, ResourceKind.ARTICLE}:
             return ref
         final_url, _ = await self._get_page(ref.url)
@@ -319,6 +426,92 @@ class BilibiliClient:
         if ref.kind is ResourceKind.ARTICLE:
             return ref
         raise BilibiliError("短链接没有指向支持的 B站内容")  # noqa: TRY003
+
+    async def _get_wbi_keys(self) -> tuple[str, str]:
+        if self._wbi_keys:
+            return self._wbi_keys
+        data = await self._get_json(
+            API_NAV,
+            params={},
+            referer="https://www.bilibili.com/",
+            allowed_codes={-101, 0},
+        )
+        wbi_img = data.get("wbi_img") or {}
+        img_key = _file_stem_from_url(str(wbi_img.get("img_url") or ""))
+        sub_key = _file_stem_from_url(str(wbi_img.get("sub_url") or ""))
+        if not img_key or not sub_key:
+            raise BilibiliError("未获取到 B站搜索密钥")  # noqa: TRY003
+        self._wbi_keys = img_key, sub_key
+        return self._wbi_keys
+
+    async def _search_card_by_title(self, title: str) -> ResourceRef:
+        img_key, sub_key = await self._get_wbi_keys()
+        expected = normalize_title(title)
+        for search_type, kind in (
+            ("video", ResourceKind.VIDEO),
+            ("article", ResourceKind.ARTICLE),
+            ("live_room", ResourceKind.LIVE),
+        ):
+            params = sign_wbi_params(
+                {
+                    "search_type": search_type,
+                    "keyword": title,
+                    "page": 1,
+                    "page_size": 10,
+                },
+                img_key,
+                sub_key,
+                int(time.time()),
+            )
+            try:
+                data = await self._get_json(
+                    API_SEARCH_TYPE,
+                    params=params,
+                    referer="https://search.bilibili.com/",
+                )
+            except BilibiliError:
+                continue
+            for item in data.get("result") or []:
+                if not isinstance(item, dict):
+                    continue
+                if normalize_title(str(item.get("title") or "")) != expected:
+                    continue
+                if ref := self._search_result_ref(item, kind):
+                    return ref
+        raise BilibiliError(  # noqa: TRY003
+            "未找到与卡片标题完全匹配的 B站内容"
+        )
+
+    @staticmethod
+    def _search_result_ref(
+        item: dict[str, Any],
+        kind: ResourceKind,
+    ) -> ResourceRef | None:
+        if kind is ResourceKind.VIDEO:
+            bvid = str(item.get("bvid") or "")
+            if bvid:
+                return ResourceRef(
+                    kind,
+                    bvid,
+                    f"https://www.bilibili.com/video/{bvid}",
+                )
+        elif kind is ResourceKind.ARTICLE:
+            article_id = str(item.get("id") or "")
+            if article_id:
+                return ResourceRef(
+                    kind,
+                    article_id,
+                    f"https://www.bilibili.com/read/cv{article_id}",
+                )
+        elif kind is ResourceKind.LIVE:
+            room_id = str(item.get("roomid") or item.get("id") or "")
+            if room_id:
+                return ResourceRef(
+                    kind,
+                    room_id,
+                    f"https://live.bilibili.com/{room_id}",
+                )
+        return None
 
     async def fetch(self, ref: ResourceRef) -> ParsedResource:
         if ref.kind is ResourceKind.VIDEO:

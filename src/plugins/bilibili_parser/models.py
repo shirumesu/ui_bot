@@ -8,6 +8,7 @@ class ResourceKind(str, Enum):
     DYNAMIC = "dynamic"
     LIVE = "live"
     SHORT = "short"
+    CARD = "card"
 
     @property
     def label(self) -> str:
@@ -17,6 +18,7 @@ class ResourceKind(str, Enum):
             ResourceKind.DYNAMIC: "动态",
             ResourceKind.LIVE: "直播",
             ResourceKind.SHORT: "短链接",
+            ResourceKind.CARD: "卡片",
         }[self]
 
 

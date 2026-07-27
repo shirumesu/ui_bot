@@ -13,6 +13,11 @@ _AV_PATTERN = re.compile(r"(?<![0-9A-Za-z])av(\d{1,12})", re.IGNORECASE)
 _CV_PATTERN = re.compile(r"(?<![0-9A-Za-z])cv(\d{3,12})", re.IGNORECASE)
 _LIVE_ID_PATTERN = re.compile(r"(?:直播间|房间号)\s*[:：#]?\s*(\d{1,12})")
 _DYNAMIC_ID_PATTERN = re.compile(r"(?:动态ID|动态号)\s*[:：#]?\s*(\d{8,20})")
+_CARD_TITLE_PATTERN = re.compile(r"^title\s*:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+_BILIBILI_CARD_PATTERN = re.compile(
+    r"^\[卡片消息\]\s*小程序\b.*?^source\s*:\s*哔哩哔哩\s*$",
+    re.IGNORECASE | re.MULTILINE | re.DOTALL,
+)
 _URL_PATTERN = re.compile(
     r"(?<![0-9A-Za-z.-])(?:https?://)?(?:www\.|m\.)?(?:"
     r"b23\.tv|bilibili\.com|live\.bilibili\.com|t\.bilibili\.com"
@@ -124,7 +129,7 @@ def _ref_from_url(  # noqa: C901, PLR0911 - URL families have distinct exits
     return None
 
 
-def discover_resources(  # noqa: C901 - direct IDs require separate patterns
+def discover_resources(  # noqa: C901, PLR0912 - distinct ID and card patterns
     payload: str,
 ) -> list[ResourceRef]:
     found: list[ResourceRef] = []
@@ -191,6 +196,19 @@ def discover_resources(  # noqa: C901 - direct IDs require separate patterns
                 f"https://www.bilibili.com/opus/{dynamic_id}",
             )
         )
+
+    if not found and _BILIBILI_CARD_PATTERN.search(payload):
+        title_match = _CARD_TITLE_PATTERN.search(payload)
+        if title_match:
+            title = " ".join(title_match.group(1).split())[:200]
+            if title:
+                found.append(
+                    ResourceRef(
+                        ResourceKind.CARD,
+                        title,
+                        "qq-card",
+                    )
+                )
 
     unique: list[ResourceRef] = []
     seen: set[tuple[ResourceKind, str]] = set()
